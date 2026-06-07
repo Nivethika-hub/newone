@@ -56,6 +56,10 @@ Start the backend development server:
 bash
 npm run dev
 The backend will run on http://localhost:5000.
+
+
+
+
 2. Frontend Setup
 Open a new terminal and navigate to the main project directory:
 bash
