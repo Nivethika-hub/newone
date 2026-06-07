@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Navigation } from './navigation';
 import { Button } from './ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
@@ -7,6 +7,8 @@ import { Separator } from './ui/separator';
 import { Package, Calendar } from 'lucide-react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
 import type { User, Purchase } from '../App';
+import { getPurchases } from '../services/api';
+import { toast } from 'sonner';
 
 interface PreviousPurchasesProps {
   onNavigate: (screen: string) => void;
@@ -15,33 +17,50 @@ interface PreviousPurchasesProps {
 
 export function PreviousPurchases({ onNavigate, currentUser }: PreviousPurchasesProps) {
   const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    if (currentUser) {
-      const allPurchases = JSON.parse(localStorage.getItem('ecofinds_purchases') || '[]');
-      const userPurchases = allPurchases
-        .filter((purchase: Purchase) => purchase.userId === currentUser.id)
-        .sort((a: Purchase, b: Purchase) => new Date(b.date).getTime() - new Date(a.date).getTime());
-      setPurchases(userPurchases);
-    }
+    if (!currentUser) return;
+    setIsLoading(true);
+    getPurchases()
+      .then((data) => {
+        const mapped: Purchase[] = data.map((p) => ({
+          id: p.id,
+          userId: p.userId,
+          total: p.total,
+          date: p.date,
+          products: p.products.map((item) => ({
+            id: item.id,
+            title: item.title,
+            description: '',
+            category: item.category,
+            price: item.price,
+            image: item.image,
+            sellerId: '',
+            createdAt: p.date,
+          })),
+        }));
+        setPurchases(mapped);
+      })
+      .catch(() => toast.error('Failed to load purchases'))
+      .finally(() => setIsLoading(false));
   }, [currentUser]);
 
   const handleLogout = () => {
-    localStorage.removeItem('ecofinds_user');
+    localStorage.removeItem('ecofinds_token');
     onNavigate('auth');
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+  const formatDate = (dateString: string) =>
+    new Date(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
-      day: 'numeric'
+      day: 'numeric',
     });
-  };
 
   return (
     <div className="min-h-screen bg-transparent pb-20 md:pb-0">
-      <Navigation 
+      <Navigation
         currentUser={currentUser}
         onNavigate={onNavigate}
         onLogout={handleLogout}
@@ -51,7 +70,9 @@ export function PreviousPurchases({ onNavigate, currentUser }: PreviousPurchases
       <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <h1 className="text-3xl mb-8 text-gray-900">Previous Purchases</h1>
 
-        {purchases.length === 0 ? (
+        {isLoading ? (
+          <div className="text-center py-12 text-gray-500">Loading purchase history...</div>
+        ) : purchases.length === 0 ? (
           <div className="text-center py-12">
             <div className="max-w-md mx-auto">
               <div className="bg-gray-100 rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-4">
@@ -59,9 +80,7 @@ export function PreviousPurchases({ onNavigate, currentUser }: PreviousPurchases
               </div>
               <h3 className="text-lg mb-2 text-gray-900">No purchases yet</h3>
               <p className="text-gray-500 mb-6">Your purchase history will appear here</p>
-              <Button onClick={() => onNavigate('feed')}>
-                Start Shopping
-              </Button>
+              <Button onClick={() => onNavigate('feed')}>Start Shopping</Button>
             </div>
           </div>
         ) : (
@@ -71,16 +90,16 @@ export function PreviousPurchases({ onNavigate, currentUser }: PreviousPurchases
                 <CardHeader>
                   <div className="flex justify-between items-start">
                     <div>
-                      <CardTitle className="text-lg">
-                        Order #{purchase.id}
-                      </CardTitle>
+                      <CardTitle className="text-lg">Order #{purchase.id.slice(-8)}</CardTitle>
                       <div className="flex items-center gap-2 text-sm text-gray-500 mt-1">
                         <Calendar className="h-4 w-4" />
                         {formatDate(purchase.date)}
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="text-lg bg-gradient-to-r from-emerald-600 to-green-600 bg-clip-text text-transparent">${purchase.total.toFixed(2)}</p>
+                      <p className="text-lg bg-gradient-to-r from-emerald-600 to-green-600 bg-clip-text text-transparent">
+                        ₹{purchase.total.toFixed(2)}
+                      </p>
                       <Badge variant="secondary">
                         {purchase.products.length} item{purchase.products.length !== 1 ? 's' : ''}
                       </Badge>
@@ -101,24 +120,19 @@ export function PreviousPurchases({ onNavigate, currentUser }: PreviousPurchases
                           </div>
                           <div className="flex-1 min-w-0">
                             <h4 className="text-base mb-1 text-gray-900">{product.title}</h4>
-                            <Badge variant="outline" className="text-xs">
-                              {product.category}
-                            </Badge>
-                            <p className="text-sm text-gray-600 mt-1">
-                              ${product.price.toFixed(2)}
-                            </p>
+                            <Badge variant="outline" className="text-xs">{product.category}</Badge>
+                            <p className="text-sm text-gray-600 mt-1">₹{product.price.toFixed(2)}</p>
                           </div>
                         </div>
-                        {index < purchase.products.length - 1 && (
-                          <Separator className="mt-4" />
-                        )}
+                        {index < purchase.products.length - 1 && <Separator className="mt-4" />}
                       </div>
                     ))}
                   </div>
-
                   <div className="flex justify-between items-center mt-6 pt-4 border-t">
                     <span className="text-gray-600">Total paid</span>
-                    <span className="text-lg bg-gradient-to-r from-emerald-600 to-green-600 bg-clip-text text-transparent">${purchase.total.toFixed(2)}</span>
+                    <span className="text-lg bg-gradient-to-r from-emerald-600 to-green-600 bg-clip-text text-transparent">
+                      ₹{purchase.total.toFixed(2)}
+                    </span>
                   </div>
                 </CardContent>
               </Card>

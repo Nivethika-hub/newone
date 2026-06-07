@@ -7,7 +7,8 @@ import { Textarea } from './ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { ArrowLeft, ImagePlus, Upload, X } from 'lucide-react';
-import { toast } from 'sonner@2.0.3';
+import { toast } from 'sonner';
+import { createProduct, updateProduct } from '../services/api';
 import type { User, Product } from '../App';
 import { CATEGORIES } from '../App';
 
@@ -103,39 +104,24 @@ export function AddProduct({ onNavigate, currentUser, editingProduct }: AddProdu
       });
     }
 
-    const productData: Product = {
-      id: editingProduct?.id || Date.now().toString(),
-      title,
-      description,
-      category,
-      price: parseFloat(price),
-      image: imageData || undefined,
-      sellerId: currentUser.id,
-      createdAt: editingProduct?.createdAt || new Date().toISOString()
-    };
-
-    // Save to localStorage
-    const products = JSON.parse(localStorage.getItem('ecofinds_products') || '[]');
-    
-    if (editingProduct) {
-      const index = products.findIndex((p: Product) => p.id === editingProduct.id);
-      if (index !== -1) {
-        products[index] = productData;
+    try {
+      if (editingProduct) {
+        await updateProduct(editingProduct.id, { title, description, category, price: parseFloat(price), image: imageData || undefined });
+        toast.success('Product updated successfully!');
+      } else {
+        await createProduct({ title, description, category, price: parseFloat(price), image: imageData || undefined });
+        toast.success('Product added successfully!');
       }
-      toast.success('Product updated successfully!');
-    } else {
-      products.push(productData);
-      toast.success('Product added successfully!');
+      onNavigate('my-listings');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to save product');
+    } finally {
+      setIsLoading(false);
     }
-
-    localStorage.setItem('ecofinds_products', JSON.stringify(products));
-
-    setIsLoading(false);
-    onNavigate('my-listings');
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('ecofinds_user');
+    localStorage.removeItem('ecofinds_token');
     onNavigate('auth');
   };
 

@@ -1,8 +1,6 @@
-import image_4db2d911561a8aa3f272b5abb6268cd67837c9f1 from 'figma:asset/4db2d911561a8aa3f272b5abb6268cd67837c9f1.png';
 import React, { useState } from 'react'
 
-const ERROR_IMG_SRC =
-  image_4db2d911561a8aa3f272b5abb6268cd67837c9f1
+const ERROR_IMG_SRC = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' width='100%' height='100%'><rect width='200' height='200' fill='%23F4F1EA'/><g transform='translate(100,90) scale(1.5)'><path d='M0,-20 C10,-10 15,0 15,10 C15,20 5,25 0,25 C-5,25 -15,20 -15,10 C-15,0 -10,-10 0,-20 Z' fill='%234C6444' opacity='0.85'/><path d='M0,-20 L0,25' stroke='%23CABA9C' stroke-width='1.5'/><path d='M0,-10 C5,-8 8,-5 10,-2' stroke='%23CABA9C' stroke-width='1.2' fill='none'/><path d='M0,-2 C5,0 8,3 10,6' stroke='%23CABA9C' stroke-width='1.2' fill='none'/><path d='M0,-10 C-5,-8 -8,-5 -10,-2' stroke='%23CABA9C' stroke-width='1.2' fill='none'/><path d='M0,-2 C-5,0 -8,3 -10,6' stroke='%23CABA9C' stroke-width='1.2' fill='none'/></g><text x='100' y='160' text-anchor='middle' font-family='system-ui, sans-serif' font-size='12' font-weight='500' fill='%238A6240'>EcoFinds Image</text></svg>";
 
 export function ImageWithFallback(props: React.ImgHTMLAttributes<HTMLImageElement>) {
   const [didError, setDidError] = useState(false)

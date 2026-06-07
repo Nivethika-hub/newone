@@ -6,9 +6,10 @@ import { Label } from './ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import { Badge } from './ui/badge';
-import { Edit2, Save, X, User, Mail, Calendar, Package, ShoppingCart, History, Upload, Camera } from 'lucide-react';
-import { toast } from 'sonner@2.0.3';
+import { Edit2, Save, X, UserIcon, Mail, Package, ShoppingCart, History, Upload } from 'lucide-react';
+import { toast } from 'sonner';
 import type { User } from '../App';
+import { updateProfile } from '../services/api';
 
 interface DashboardProps {
   user: User | null;
@@ -26,28 +27,16 @@ export function Dashboard({ user, onNavigate, onUpdateUser }: DashboardProps) {
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!user) return;
-
-    const updatedUser = {
-      ...user,
-      ...editForm
-    };
-
-    // Update in localStorage
-    localStorage.setItem('ecofinds_user', JSON.stringify(updatedUser));
-    
-    // Update users list
-    const users = JSON.parse(localStorage.getItem('ecofinds_users') || '[]');
-    const userIndex = users.findIndex((u: any) => u.id === user.id);
-    if (userIndex !== -1) {
-      users[userIndex] = { ...users[userIndex], ...editForm };
-      localStorage.setItem('ecofinds_users', JSON.stringify(users));
+    try {
+      const { user: updated } = await updateProfile({ username: editForm.username, profileImage: editForm.profileImage });
+      onUpdateUser({ ...user, ...updated });
+      setIsEditing(false);
+      toast.success('Profile updated successfully!');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to update profile');
     }
-
-    onUpdateUser(updatedUser);
-    setIsEditing(false);
-    toast.success('Profile updated successfully!');
   };
 
   const handleCancel = () => {
@@ -100,26 +89,9 @@ export function Dashboard({ user, onNavigate, onUpdateUser }: DashboardProps) {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('ecofinds_user');
+    localStorage.removeItem('ecofinds_token');
     onNavigate('auth');
   };
-
-  // Get user stats
-  const getStats = () => {
-    if (!user) return { listings: 0, cartItems: 0, purchases: 0 };
-
-    const products = JSON.parse(localStorage.getItem('ecofinds_products') || '[]');
-    const cartItems = JSON.parse(localStorage.getItem('ecofinds_cart') || '[]');
-    const purchases = JSON.parse(localStorage.getItem('ecofinds_purchases') || '[]');
-
-    return {
-      listings: products.filter((p: any) => p.sellerId === user.id).length,
-      cartItems: cartItems.filter((item: any) => item.userId === user.id).length,
-      purchases: purchases.filter((p: any) => p.userId === user.id).length
-    };
-  };
-
-  const stats = getStats();
 
   if (!user) {
     return <div>Loading...</div>;
@@ -264,7 +236,7 @@ export function Dashboard({ user, onNavigate, onUpdateUser }: DashboardProps) {
                     />
                   ) : (
                     <div className="flex items-center gap-2 p-2 rounded-md" style={{ backgroundColor: 'rgba(138, 98, 64, 0.2)' }}>
-                      <User className="h-4 w-4" style={{ color: '#4C6444' }} />
+                      <UserIcon className="h-4 w-4" style={{ color: '#4C6444' }} />
                       <span style={{ color: '#102320' }}>{user?.username}</span>
                     </div>
                   )}
@@ -318,7 +290,7 @@ export function Dashboard({ user, onNavigate, onUpdateUser }: DashboardProps) {
                     </div>
                     <span style={{ color: '#102320' }}>My Listings</span>
                   </div>
-                  <Badge variant="secondary" style={{ backgroundColor: '#8A6240', color: '#CABA9C' }}>{stats.listings}</Badge>
+                  <Badge variant="secondary" style={{ backgroundColor: '#8A6240', color: '#CABA9C' }}>—</Badge>
                 </div>
 
                 <div 
@@ -332,7 +304,7 @@ export function Dashboard({ user, onNavigate, onUpdateUser }: DashboardProps) {
                     </div>
                     <span style={{ color: '#102320' }}>Cart Items</span>
                   </div>
-                  <Badge variant="secondary" style={{ backgroundColor: '#4C6444', color: '#CABA9C' }}>{stats.cartItems}</Badge>
+                  <Badge variant="secondary" style={{ backgroundColor: '#4C6444', color: '#CABA9C' }}>—</Badge>
                 </div>
 
                 <div 
@@ -346,7 +318,7 @@ export function Dashboard({ user, onNavigate, onUpdateUser }: DashboardProps) {
                     </div>
                     <span style={{ color: '#102320' }}>Purchases</span>
                   </div>
-                  <Badge variant="secondary" style={{ backgroundColor: '#4C6444', color: '#CABA9C' }}>{stats.purchases}</Badge>
+                  <Badge variant="secondary" style={{ backgroundColor: '#4C6444', color: '#CABA9C' }}>—</Badge>
                 </div>
               </CardContent>
             </Card>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { LandingPage } from './components/landing-page';
 import { AuthScreen } from './components/auth-screen';
 import { Dashboard } from './components/dashboard';
@@ -10,6 +10,7 @@ import { Cart } from './components/cart';
 import { PreviousPurchases } from './components/previous-purchases';
 import { Wishlist } from './components/wishlist';
 import { Toaster } from './components/ui/sonner';
+import { verifyToken } from './services/api';
 
 export interface User {
   id: string;
@@ -44,7 +45,7 @@ export interface Purchase {
   userId: string;
 }
 
-type Screen = 'landing' | 'auth' | 'dashboard' | 'feed' | 'add-product' | 'my-listings' | 'product-detail' | 'cart' | 'purchases' | 'wishlist';
+export type Screen = 'landing' | 'auth' | 'dashboard' | 'feed' | 'add-product' | 'my-listings' | 'product-detail' | 'cart' | 'purchases' | 'wishlist';
 
 const CATEGORIES = ['Electronics', 'Home & Garden', 'Fashion', 'Books', 'Sports', 'Beauty', 'Toys', 'Automotive'];
 
@@ -54,29 +55,35 @@ export default function App() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
 
-  // Initialize user from localStorage
+  // Initialize user from stored token
   useEffect(() => {
-    const savedUser = localStorage.getItem('ecofinds_user');
-    if (savedUser) {
-      setCurrentUser(JSON.parse(savedUser));
-      setCurrentScreen('feed');
+    const token = localStorage.getItem('ecofinds_token');
+    if (token) {
+      verifyToken()
+        .then(({ user }) => {
+          setCurrentUser(user);
+          setCurrentScreen('feed');
+        })
+        .catch(() => {
+          localStorage.removeItem('ecofinds_token');
+        });
     }
   }, []);
 
-  const handleLogin = (user: User) => {
+  const handleLogin = (user: User, token: string) => {
     setCurrentUser(user);
-    localStorage.setItem('ecofinds_user', JSON.stringify(user));
+    localStorage.setItem('ecofinds_token', token);
     setCurrentScreen('feed');
   };
 
   const handleLogout = () => {
     setCurrentUser(null);
-    localStorage.removeItem('ecofinds_user');
+    localStorage.removeItem('ecofinds_token');
     setCurrentScreen('auth');
   };
 
-  const handleNavigate = (screen: Screen, product?: Product) => {
-    setCurrentScreen(screen);
+  const handleNavigate = (screen: string, product?: Product) => {
+    setCurrentScreen(screen as Screen);
     if (product) {
       if (screen === 'product-detail') {
         setSelectedProduct(product);

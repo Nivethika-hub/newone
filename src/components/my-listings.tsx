@@ -1,15 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { Navigation } from './navigation';
 import { Button } from './ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
+import { Card, CardContent } from './ui/card';
 import { Badge } from './ui/badge';
 import { StatsCard } from './stats-card';
-import { SocialFooter } from './social-footer';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from './ui/alert-dialog';
-import { Plus, Edit2, Trash2, Eye, TrendingUp, DollarSign, Calendar, Recycle, TreePine, Globe } from 'lucide-react';
+
+import { Plus, Edit2, Trash2, Eye, DollarSign, Calendar, Recycle, TreePine, Globe } from 'lucide-react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
-import { toast } from 'sonner@2.0.3';
+import { toast } from 'sonner';
 import type { User, Product } from '../App';
+import { getMyProducts, deleteProduct } from '../services/api';
 
 interface MyListingsProps {
   onNavigate: (screen: string, product?: Product) => void;
@@ -17,7 +17,6 @@ interface MyListingsProps {
 }
 
 export function MyListings({ onNavigate, currentUser }: MyListingsProps) {
-  const [products, setProducts] = useState<Product[]>([]);
   const [myProducts, setMyProducts] = useState<Product[]>([]);
   
   // Calculate stats
@@ -35,29 +34,27 @@ export function MyListings({ onNavigate, currentUser }: MyListingsProps) {
   const wasteDiverted = totalListings * 0.5; // Estimate 0.5kg waste diverted per item
 
   useEffect(() => {
-    const savedProducts = localStorage.getItem('ecofinds_products');
-    if (savedProducts) {
-      const allProducts = JSON.parse(savedProducts);
-      setProducts(allProducts);
-      
-      // Filter products by current user
-      if (currentUser) {
-        const userProducts = allProducts.filter((p: Product) => p.sellerId === currentUser.id);
-        setMyProducts(userProducts);
-      }
-    }
+    if (!currentUser) return;
+    getMyProducts()
+      .then((data) => {
+        const mapped: Product[] = data.map((p) => ({ ...p, isWishlisted: false }));
+        setMyProducts(mapped);
+      })
+      .catch(() => toast.error('Failed to load listings'));
   }, [currentUser]);
 
-  const handleDelete = (productId: string) => {
-    const updatedProducts = products.filter(p => p.id !== productId);
-    setProducts(updatedProducts);
-    setMyProducts(updatedProducts.filter(p => p.sellerId === currentUser?.id));
-    localStorage.setItem('ecofinds_products', JSON.stringify(updatedProducts));
-    toast.success('Product deleted successfully');
+  const handleDelete = async (productId: string) => {
+    try {
+      await deleteProduct(productId);
+      setMyProducts((prev) => prev.filter((p) => p.id !== productId));
+      toast.success('Product deleted successfully');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to delete product');
+    }
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('ecofinds_user');
+    localStorage.removeItem('ecofinds_token');
     onNavigate('auth');
   };
 

@@ -2,14 +2,15 @@ import React, { useState } from 'react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './ui/card';
+import { Card, CardContent } from './ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { EcoFindsBrand } from './eco-finds-logo';
-import { toast } from 'sonner@2.0.3';
+import { toast } from 'sonner';
 import type { User } from '../App';
+import { signup, login } from '../services/api';
 
 interface AuthScreenProps {
-  onLogin: (user: User) => void;
+  onLogin: (user: User, token: string) => void;
 }
 
 export function AuthScreen({ onLogin }: AuthScreenProps) {
@@ -21,52 +22,29 @@ export function AuthScreen({ onLogin }: AuthScreenProps) {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-
-    // Mock authentication - check localStorage for existing users
-    const users = JSON.parse(localStorage.getItem('ecofinds_users') || '[]');
-    const user = users.find((u: any) => u.email === email && u.password === password);
-
-    if (user) {
-      const { password, ...userWithoutPassword } = user;
-      onLogin(userWithoutPassword);
+    try {
+      const { token, user } = await login(email, password);
+      onLogin(user, token);
       toast.success('Welcome back!');
-    } else {
-      toast.error('Invalid email or password');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Login failed');
+    } finally {
+      setIsLoading(false);
     }
-
-    setIsLoading(false);
   };
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-
-    // Mock signup - save to localStorage
-    const users = JSON.parse(localStorage.getItem('ecofinds_users') || '[]');
-    const existingUser = users.find((u: any) => u.email === email);
-
-    if (existingUser) {
-      toast.error('User with this email already exists');
+    try {
+      const { token, user } = await signup(email, username, password);
+      onLogin(user, token);
+      toast.success('Account created successfully!');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Signup failed');
+    } finally {
       setIsLoading(false);
-      return;
     }
-
-    const newUser = {
-      id: Date.now().toString(),
-      email,
-      username,
-      password, // In real app, this would be hashed
-      profileImage: `https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&h=150&fit=crop&crop=face`
-    };
-
-    users.push(newUser);
-    localStorage.setItem('ecofinds_users', JSON.stringify(users));
-
-    const { password: _, ...userWithoutPassword } = newUser;
-    onLogin(userWithoutPassword);
-    toast.success('Account created successfully!');
-
-    setIsLoading(false);
   };
 
   return (
@@ -189,13 +167,6 @@ export function AuthScreen({ onLogin }: AuthScreenProps) {
             </Card>
           </TabsContent>
         </Tabs>
-
-        {/* Sign-up link for login and vice versa */}
-        <div className="text-center mt-6">
-          <p className="text-sm" style={{ color: '#102320' }}>
-            Demo app - Use any email/password combination
-          </p>
-        </div>
       </div>
     </div>
   );
